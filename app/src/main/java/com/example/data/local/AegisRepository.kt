@@ -21,7 +21,7 @@ class AegisRepository(private val dao: AegisDao) {
          * changed (new award ids, gear ownership rules, renamed missions). Saves with a
          * different value are replaced with a new game on launch.
          */
-        const val SAVE_FORMAT_VERSION = 49
+        const val SAVE_FORMAT_VERSION = 50
     }
 
     private val commanderMutex = Mutex()
@@ -480,6 +480,7 @@ private fun OperatorEntity.toDomain(): Operator = Operator(
     atEventUntilMillis = atEventUntilMillis,
     eventKit = eventKit,
     eventLabel = eventLabel,
+    frocked = frocked,
     faceSeed = faceSeed,
     fallenDay = fallenDay,
     flightSkill = flightSkill,
@@ -602,6 +603,7 @@ private fun Operator.toEntity(): OperatorEntity = OperatorEntity(
     atEventUntilMillis = atEventUntilMillis,
     eventKit = eventKit,
     eventLabel = eventLabel,
+    frocked = frocked,
     faceSeed = faceSeed,
     fallenDay = fallenDay,
     flightSkill = flightSkill,

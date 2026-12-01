@@ -60,7 +60,9 @@ fun DressAwardsScreen(
     onPinAllPromotions: () -> Unit = {},
     /** Playtest fix: a soldier to open on (from the debrief's Present Awards), consumed once shown. */
     focusOperatorId: String? = null,
-    onFocusConsumed: () -> Unit = {}
+    onFocusConsumed: () -> Unit = {},
+    /** Item 201: frock an officer to the next rank early for Prestige. */
+    onFrockOperator: (String) -> Unit = {}
 ) {
     val extra = LocalAegisColors.current
     val unlockedOps = remember(uiState.operators) {
@@ -610,6 +612,39 @@ fun DressAwardsScreen(
                                         else "${nextRank.code} at ${nextRank.xpRequired} XP",
                                     style = MaterialTheme.typography.labelMedium,
                                     maxLines = 1
+                                )
+                            }
+                            // Item 201: an officer halfway to the next rank can be frocked early for Prestige
+                            selectedOp.frockEligibleRank?.let { frockTo ->
+                                val frockCost = com.example.domain.TacticalCalculator.frockPrestigeCost(frockTo)
+                                val blocked = com.example.domain.TacticalCalculator.frockBlockedReason(selectedOp, uiState.operators, uiState.squads)
+                                Spacer(modifier = Modifier.height(6.dp))
+                                OutlinedButton(
+                                    onClick = { onFrockOperator(selectedOp.id) },
+                                    enabled = blocked == null && uiState.resources.prestige >= frockCost,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .defaultMinSize(minHeight = 48.dp)
+                                        .testTag("frock_operator_button"),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                                ) {
+                                    Text("Frock to ${frockTo.code} early • $frockCost PRS", style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                                }
+                                Text(
+                                    text = blocked ?: "Wears ${frockTo.code} now. Squad ${com.example.domain.TacticalCalculator.FROCK_SQUAD_MORALE} morale; " +
+                                        "-${com.example.domain.TacticalCalculator.FROCK_PASS_PENALTY}% on his missions and schools and no further promotion until he reaches ${frockTo.xpRequired} XP.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.testTag("frock_operator_note")
+                                )
+                            }
+                            if (selectedOp.isFrocked) {
+                                Text(
+                                    text = "FROCKED: ${selectedOp.xp}/${selectedOp.rank.xpRequired} XP to earn ${selectedOp.rank.code}. " +
+                                        "-${com.example.domain.TacticalCalculator.FROCK_PASS_PENALTY}% on missions and schools until then.",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = extra.amberTelemetry,
+                                    modifier = Modifier.padding(top = 4.dp).testTag("frocked_status")
                                 )
                             }
                         } else {

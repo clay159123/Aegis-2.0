@@ -2253,8 +2253,34 @@ object TacticalCalculator {
         }
         // Item 141: a banked Selection Prep adds on top of the school's cap
         val prep = if (mission.id in SELECTION_PREP_SCHOOLS) operator.eventBuffs.selectionPrepPct else 0
-        return ((req.basePassRatePct + rankBonus + mosFitBonus + statMargin + staffBonus + baselineBonus + rangeBonus + airfieldBonus + billetBonus)
+        // Item 201: a frocked officer is still learning the job
+        val frock = if (operator.isFrocked) -FROCK_PASS_PENALTY else 0
+        return ((req.basePassRatePct + rankBonus + mosFitBonus + statMargin + staffBonus + baselineBonus + rangeBonus + airfieldBonus + billetBonus + frock)
             .coerceIn(15, maxCap) + prep).coerceAtMost(95)
+    }
+
+    // ---------- Item 201: frocking ----------
+    /** Pass penalty (points) on missions and schools while a frocked officer hasn't earned the XP. */
+    const val FROCK_PASS_PENALTY = 4
+    /** Morale hit to the frocked officer's squad (or the HQ staff) when he's frocked. */
+    const val FROCK_SQUAD_MORALE = -3
+
+    /** Prestige to frock to [next]: 1LT 40, CPT 50, MAJ 60, LTC 70, COL 80. */
+    fun frockPrestigeCost(next: OperatorRank): Int = 40 + 10 * (next.ordinal - OperatorRank.LT1.ordinal).coerceAtLeast(0)
+
+    /** The soldiers who share [op]'s squad, or the HQ staff for a staffer. */
+    fun frockGroup(op: Operator, operators: List<Operator>, squads: List<TacticalSquad>): List<Operator> {
+        val active = operators.filter { it.unlocked && !it.status.isOutOfActiveService }
+        if (op.isHqStaffer) return active.filter { it.isHqStaffer }
+        val squad = squads.find { op.id in it.memberIds } ?: return listOf(op)
+        return active.filter { it.id in squad.memberIds }
+    }
+
+    /** Item 201: why [op] can't be frocked right now, or null if he can (cost aside). */
+    fun frockBlockedReason(op: Operator, operators: List<Operator>, squads: List<TacticalSquad>): String? {
+        if (op.frockEligibleRank == null) return "Not eligible to frock"
+        val other = frockGroup(op, operators, squads).find { it.id != op.id && it.isFrocked }
+        return other?.let { "${it.rank.code} ${it.callsign} is already frocked in this ${if (op.isHqStaffer) "HQ" else "squad"}" }
     }
 
     // ---------- Items 141-143 (Session 29) ----------
@@ -2369,7 +2395,9 @@ object TacticalCalculator {
         // Item 102: the SOF officer backs SF missions and SF campaign stages
         val sofBonus = if (isSfOperation(mission)) (hqStaffSummary?.sfMissionPassBonusPct ?: 0) + SoldierEvents.effects.sfRehearsalBonusPct else 0
         // Item 69: a lieutenant running their first plan costs a little
-        val ltPlan = if (selectedOperators.any { it.eventBuffs.leadsNextMission }) -SoldierEvents.LT_PLAN_PASS_PENALTY else 0
+        val ltPlan = (if (selectedOperators.any { it.eventBuffs.leadsNextMission }) -SoldierEvents.LT_PLAN_PASS_PENALTY else 0) +
+            // Item 201: a frocked officer on the team costs a little
+            (if (selectedOperators.any { it.isFrocked }) -FROCK_PASS_PENALTY else 0)
         // Item 63: who sits at the table for release talks, and how hard the captors have become
         val talks = (if (mission.id == PowRules.NEGOTIATION_MISSION_ID) PowRules.talksModifierPct(selectedOperators, PowRules.activeTalksFailures) else 0) +
             // Session 43: a Personnel Recovery (pickup of an escaped POW) is easier than a rescue raid
