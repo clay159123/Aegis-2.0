@@ -421,6 +421,7 @@ fun AegisCommandApp() {
                                     onToggleDressDisplayMode = viewModel::toggleDressDisplayMode,
                                     onPromoteOperator = viewModel::promoteOperator,
                                     onPinAllPromotions = viewModel::pinAllEligiblePromotions,
+                                    onFrockOperator = viewModel::frockOfficer,
                                     focusOperatorId = dressFocusOpId,
                                     onFocusConsumed = { dressFocusOpId = null },
                                     onCustomizeOperator = viewModel::customizeOperator,

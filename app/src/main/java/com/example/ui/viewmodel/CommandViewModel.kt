@@ -1112,6 +1112,31 @@ class CommandViewModel(
         }
     }
 
+    /**
+     * Item 201: frock an officer to the next rank early for Prestige. His squad (or the HQ staff) takes a morale hit,
+     * and he carries a pass penalty and can't be promoted again until his XP reaches the rank.
+     */
+    fun frockOfficer(operatorId: String) {
+        val state = uiState.value
+        val op = state.operators.find { it.id == operatorId } ?: return
+        TacticalCalculator.frockBlockedReason(op, state.operators, state.squads)?.let { showBanner("${op.callsign}: $it."); return }
+        val next = op.frockEligibleRank ?: return
+        val cost = TacticalCalculator.frockPrestigeCost(next)
+        if (state.resources.prestige < cost) {
+            showBanner("Need $cost PRS to frock ${op.callsign} as ${next.code}.")
+            return
+        }
+        viewModelScope.launch {
+            repository.updateCommanderState { cur ->
+                cur.copy(prestige = (cur.prestige - cost).coerceAtLeast(0.0), lastSimulatedAtMillis = System.currentTimeMillis())
+            }
+            val group = TacticalCalculator.frockGroup(op, state.operators, state.squads).filter { it.id != op.id }
+            group.forEach { repository.saveOperator(MoraleRules.adjust(it, TacticalCalculator.FROCK_SQUAD_MORALE)) }
+            repository.saveOperator(MoraleRules.adjust(op.copy(pinnedRank = next, frocked = true), MoraleRules.RANK_PINNED))
+            showBanner("${op.callsign} frocked to ${next.title}. Frocked until ${next.xpRequired} XP (${if (group.isEmpty()) "no one" else "the ${if (op.isHqStaffer) "staff" else "squad"}"} ${TacticalCalculator.FROCK_SQUAD_MORALE} morale).")
+        }
+    }
+
     fun promoteOperator(
         operatorId: String,
         endorsementFocus: PromotionEndorsementFocus? = null

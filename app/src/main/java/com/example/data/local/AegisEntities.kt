@@ -126,6 +126,7 @@ data class OperatorEntity(
     val atEventUntilMillis: Long = 0L,
     val eventKit: String? = null,
     val eventLabel: String = "",
+    val frocked: Boolean = false,
     val faceSeed: Int = 0,
     val fallenDay: Double = -1.0,
     val flightSkill: Int = 0,

@@ -1524,6 +1524,8 @@ data class Operator(
     val eventKit: String? = null,
     /** Item 197: which base event the soldier is at ("Army Birthday Ball"), for the Ops countdown. */
     val eventLabel: String = "",
+    /** Item 201: pinned the next officer rank early by paying Prestige (see [isFrocked]). */
+    val frocked: Boolean = false,
     /** Art 1: reroll seed for the soldier's face (Tailor "New face"). */
     val faceSeed: Int = 0,
     /** Art 2b: calendar day this soldier fell (for the Memorial Wall plaque); -1 = unknown or alive. */
@@ -1594,6 +1596,8 @@ data class Operator(
                 val pin = pinnedRank
                 // Session 33: PV2-SPC stay automatic; from SGT up the soldier holds the pinned rank
                 if (pin == null || auto.tier == RankTier.SOLDIER) auto
+                // Item 201: a frocked officer wears the rank above his XP until the XP catches up
+                else if (frocked && pin.tier == RankTier.OFFICER && auto.tier == RankTier.OFFICER && pin.seniorityIndex > auto.seniorityIndex) pin
                 else {
                     val held = pin.takeIf { it.tier == auto.tier && !it.isWarrant && it != OperatorRank.CSM } ?: OperatorRank.tierEntryRank(auto.tier)
                     if (auto.seniorityIndex < held.seniorityIndex) auto else held
@@ -1617,6 +1621,27 @@ data class Operator(
             if (OperatorRank.isBoardGate(current, next)) return null
             hqRankCap?.let { cap -> if (next.seniorityIndex > cap.seniorityIndex) return null }
             return next.takeIf { xp >= it.xpRequired }
+        }
+
+    /** Item 201: wearing a rank his XP hasn't reached yet. Clears itself once the XP gets there. */
+    val isFrocked: Boolean
+        get() = frocked && rank.tier == RankTier.OFFICER && xp < rank.xpRequired
+
+    /**
+     * Item 201: the next officer rank this soldier can be frocked to (paid in Prestige): an officer below COL,
+     * at least halfway through the XP to the next rank but short of it, not already frocked, no board or
+     * billet cap in the way. Null otherwise. (One per squad is checked where the squads are known.)
+     */
+    val frockEligibleRank: OperatorRank?
+        get() {
+            if (!unlocked || status.isOutOfActiveService || pinnedRank == null || isFrocked || isAtHqRankCap) return null
+            val current = rank
+            if (current.tier != RankTier.OFFICER) return null
+            val next = OperatorRank.nextRank(current) ?: return null
+            if (OperatorRank.isBoardGate(current, next) || xp >= next.xpRequired) return null
+            hqRankCap?.let { cap -> if (next.seniorityIndex > cap.seniorityIndex) return null }
+            val halfway = current.xpRequired + (next.xpRequired - current.xpRequired) / 2
+            return next.takeIf { xp >= halfway }
         }
 
     /** Item 107: the HQ billet's top rank for this soldier, if seated in one that has a cap. */
@@ -1658,7 +1683,8 @@ data class Operator(
         pinnedRank = if (next.tier == RankTier.SOLDIER || next.isWarrant) null else next,
         authorizedTier = if (next.isWarrant || next.tier.order > authorizedTier.order || authorizedTier == RankTier.WARRANT) next.tier else authorizedTier,
         warrantGrade = next.warrantGrade,
-        flagGrade = next.flagGrade
+        flagGrade = next.flagGrade,
+        frocked = false
     )
 }
 

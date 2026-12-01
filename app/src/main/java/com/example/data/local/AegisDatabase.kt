@@ -17,7 +17,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         PendingDeedEntity::class,
         SquadEntity::class
     ],
-    version = 50,
+    version = 51,
     exportSchema = false
 )
 abstract class AegisDatabase : RoomDatabase() {
